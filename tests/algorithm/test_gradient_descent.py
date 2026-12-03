@@ -25,7 +25,11 @@ def test_diagonal_matrix():
     assert np.isclose(-3.0, r.value_opt)
 
     assert r.point_opt is not None
-    np.testing.assert_almost_equal(np.array([0.0, 1.0, 0.0]), np.abs(r.point_opt), decimal=3)
+    np.testing.assert_almost_equal(
+        np.array([0.0, 1.0, 0.0]),
+        np.abs(r.point_opt),
+        decimal=3,
+    )
 
 
 def test_operation_count():
