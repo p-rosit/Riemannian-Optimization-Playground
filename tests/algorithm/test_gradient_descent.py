@@ -48,6 +48,7 @@ def test_operation_count():
     assert r.evals.function_evals == 0
     assert r.evals.gradient_evals == 1
 
+
 @given(data=st.data(), n=st.integers(min_value=3, max_value=30))
 def test_global_convergence(data, n: int):
     gap = data.draw(st.floats(0.05, 0.5))
@@ -64,16 +65,19 @@ def test_global_convergence(data, n: int):
     v = q[:, -1]
     f = rayleigh_quotient(a)  # we're minimizing `-x^T A x
 
-    v_start = data.draw(arrays(np.float64, (n, ), elements=st.floats(-1.0, 1.0)))
-    assume((v_norm := np.linalg.norm(v_start)) > 1e-3)
-    v_start /= v_norm
-    cos_angle = abs(v @ v_start)
-    assume(cos_angle >= 1e-5)  # start is not orthogonal to solution
-    assume(cos_angle <= 1.0 - 1e-5)  # start is not aligned with solution
+    theta = data.draw(st.floats(0.0, np.pi / 2 - 1e-5))
+
+    w = data.draw(arrays(np.float64, (n, ), elements=st.floats(-1.0, 1.0)))
+    w -= (v @ w) * v  # remove component along v
+    w_norm = np.linalg.norm(w)
+    w = w / w_norm if w_norm > 1e-8 else q[:, 0]
+
+    v_start = np.cos(theta) * v + np.sin(theta) * w
+    v_start /= np.linalg.norm(v_start)  # remove rounding error
 
     tol = 1e-6
     rho = 1 - gap / (2 * spread)
-    tan_angle = np.sqrt(1 - cos_angle**2) / cos_angle
+    tan_angle = max(np.tan(theta), 1e-300)  # theta == 0 is allowed
     max_steps = max(1, int(np.ceil(np.log(tol / (2 * spread * tan_angle)) / np.log(rho))) + 1)
 
     opt = ra.GradientDescent(
