@@ -52,7 +52,7 @@ def test_operation_count():
 @given(data=st.data(), n=st.integers(min_value=3, max_value=30))
 def test_global_convergence(data, n: int):
     gap = data.draw(st.floats(0.05, 0.5))  # = lam_0 - lam_1
-    width = data.draw(st.floats(0.0, 99.0 * gap))  # = lam_0 - lam_{n-1}
+    width = data.draw(st.floats(0.0, 99.0 * gap))  # ~ lam_0 - lam_{n-1}
     offset = data.draw(st.floats(-1e3, 1e3))
 
     lam = np.empty(n)
@@ -64,7 +64,7 @@ def test_global_convergence(data, n: int):
     q, _ = np.linalg.qr(data.draw(arrays(np.float64, (n, n), elements=st.floats(-1e6, 1e6))))
     a = q @ np.diag(lam) @ q.T
     v = q[:, 0]
-    f = rayleigh_quotient(a)  # we're minimizing `-x^T A x
+    f = rayleigh_quotient(a)  # we're minimizing `-x^T A x`
 
     theta = data.draw(st.floats(0.0, np.pi / 2 - 1e-5))
 
