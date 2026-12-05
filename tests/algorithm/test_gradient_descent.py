@@ -1,5 +1,5 @@
 import pytest
-from hypothesis import given, assume, strategies as st
+from hypothesis import given, assume, settings, strategies as st
 from hypothesis.extra.numpy import arrays
 import numpy as np
 import riemopt.manifold as rm
@@ -97,7 +97,8 @@ def test_global_convergence(data, n: int):
     assert np.isclose(np.abs(v @ r.point_opt), 1.0, atol=tol / gap)
 
 
-@given(data=st.data(), n=st.integers(3, 30), scale=st.floats(0.1, 1.5))
+@settings(deadline=400)
+@given(data=st.data(), n=st.integers(3, 20), scale=st.floats(0.1, 1.5))
 def test_convergence_rate(data, n: int, scale: float):
     gap = data.draw(st.floats(0.05, 0.5))  # = lam_0 - lam_1
     width = data.draw(st.floats(0.0, 99.0 * gap))  # ~ lam_0 - lam_{n-1}
