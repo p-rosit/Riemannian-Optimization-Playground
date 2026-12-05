@@ -95,3 +95,53 @@ def test_global_convergence(data, n: int):
 
     assert r.point_opt is not None
     assert np.isclose(np.abs(v @ r.point_opt), 1.0, atol=tol / gap)
+
+
+@pytest.mark.parametrize("seed", range(5))
+@pytest.mark.parametrize("scale", [0.25, 0.5, 1.0, 1.5])
+def test_convergence_rate(seed, scale):
+    gen = np.random.default_rng(seed)
+
+    n = int(gen.integers(3, 30))  # random matrix size
+    gap = gen.uniform(0.05, 0.5)  # = lam_0 - lam_1
+    width = gen.uniform(0.0, 99.0 * gap)  # ~ lam_0 - lam_{n-1}
+    offset = gen.uniform(-1e3, 1e3)
+
+    lam = offset + width * np.sort(gen.uniform(0.0, 1.0, size=(n, )))[::-1]
+    lam[0] = lam[1] + gap
+    # lam[0] = max(lam_i), lam[-1] = min(lam_i)
+    spread = lam[0] - lam[-1]
+
+    q, _ = np.linalg.qr(gen.uniform(-1e6, 1e6, size=(n, n)))
+    a = q @ np.diag(lam) @ q.T
+    v_optimal = q[:, 0]
+    f = rayleigh_quotient(a)  # we're minimizing `-x^T A x`
+
+    lipschitz_constant = 2 * (lam[0] - lam[-1])
+    step_size = scale / lipschitz_constant
+    convergence_factors = np.abs(1 - 2 * step_size * (lam[0] - lam[1:]))
+
+    # start close to optimal point to guarantee linear convergence rate (if
+    # correctly implemented)
+    v_start = v_optimal + 1e-3 * gen.normal(size=n)
+    v_start /= np.linalg.norm(v_start)
+
+    opt = ra.GradientDescent(
+        step_size=step_size,
+        max_steps=2000,
+        gradient_threshold=0.0,
+    )
+    r = opt.minimize(rm.Sphere(n - 1), f, v_start)
+
+    V = np.array([s.point for s in r.history])
+    dot_product = V @ v_optimal
+    angle = np.arctan2(np.linalg.norm(V - np.outer(dot_product, v_optimal), axis=1), dot_product)
+    mask = (1e-8 < angle) & (angle < 1e-4)  # don't use steps that are too far away or too close
+    mask = mask[1:] & mask[:-1]
+    assert mask.sum() >= 10
+
+    ratios = angle[1:][mask] / angle[:-1][mask]
+
+    # Q-linear convergence since lim e_{k+1} / e_k <= \mu
+    rtol = 1e-5
+    assert ratios.max() <= convergence_factors.max() * (1 + rtol)
